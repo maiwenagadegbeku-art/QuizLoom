@@ -487,6 +487,14 @@ E=The text says the wolf attacks the grandmother.</pre>
     <input type="text" id="webQuizTitle" placeholder="e.g. Nosedive — Vocabulary review">
   </div>
 
+  <!-- QL3 : ordre des questions dans le quiz web, choisi a l export -->
+  <div style="margin:-2px 0 14px">
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+      <input type="checkbox" id="keepOrder" onchange="ql3Aide()"> <span style="font-weight:600">Garder l'ordre des questions</span>
+    </label>
+    <div id="keepOrderHint" style="font-size:12px;color:var(--text-muted);margin:3px 0 0 24px">Les questions sont mélangées à chaque partie.</div>
+  </div>
+
   <button class="btn-gen" id="genBtnWeb" onclick="exportWebQuiz()" disabled style="background:linear-gradient(135deg,#1a9ab4,#0e7490)">
     🌐 Export web quiz
   </button>
@@ -886,6 +894,13 @@ function parseQCM(raw) {
   return { questions: questions.filter(q => q.valid), warnings };
 }
 
+// QL3 : phrase sous la case de l ordre des questions
+function ql3Aide() {
+  const c = document.getElementById('keepOrder'), h = document.getElementById('keepOrderHint');
+  if (!c || !h) return;
+  h.textContent = c.checked ? 'Les questions suivent l\u2019ordre de la liste, à chaque partie. Les réponses restent mélangées.' : 'Les questions sont mélangées à chaque partie.';
+}
+
 function shuffleArray(arr) {
   const a = arr.slice();
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
@@ -1055,6 +1070,7 @@ function exportWebQuiz() {
     title: title,
     level: niveau,
     generated: new Date().toISOString().slice(0, 10),
+    keepOrder: !!(document.getElementById('keepOrder') && document.getElementById('keepOrder').checked), // QL3
     questions: valid.map(q => ({
       type: q.type,
       text: q.text,
@@ -1204,7 +1220,7 @@ function buildWebQuizHTML(data) {
 'function esc(s) { var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }',
 'var SQ;',
 'function initQ(indices) {',
-'  var idxs = indices || shuffle(DATA.questions.map(function(_, i) { return i; }));',
+'  var idxs = indices || (DATA.keepOrder ? DATA.questions.map(function(_, i) { return i; }) : shuffle(DATA.questions.map(function(_, i) { return i; })));',
 '  SQ = idxs.map(function(i) { var q = JSON.parse(JSON.stringify(DATA.questions[i])); q._oi = i; q.answers = shuffle(q.answers); return q; });',
 '}',
 'function emitH() { try { window.parent.postMessage({ type: "quizloom-height", height: app.offsetHeight + 40 }, "*"); } catch(e) {} }',
