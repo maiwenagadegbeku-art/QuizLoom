@@ -2,17 +2,22 @@
 
 **Générateur de QCM pour Pronote et de quiz web — à partir de tes séances Lesson Loom**
 
-Outil standalone pour enseignants d'anglais LV1 (collège / lycée). QuizLoom transforme le contenu d'une séance en prompt Claude.ai, puis convertit la réponse en **fichier XML importable dans Pronote** ou en **quiz web interactif** à intégrer sur un site — sans serveur, sans installation, sans clé API.
+Outil standalone pour enseignants d'anglais LV1 (collège / lycée). QuizLoom transforme le contenu d'une séance en prompt Claude.ai, puis convertit la réponse en **fichier XML importable dans Pronote** ou en **quiz web interactif** à intégrer sur un site — sans serveur, sans installation, sans clé API. **Utilisable en ligne ou téléchargé.**
 
 ---
 
 ## Prérequis
 
 - Un navigateur moderne (Chrome, Firefox, Edge)
-- Un assistant conversationnel : Claude.ai par défaut (un abonnement existant suffit), ou celui de votre choix
+- Un assistant conversationnel : Claude.ai par défaut (un compte gratuit suffit), ou celui de votre choix
 - Lesson Loom : facultatif. Tout texte collé convient (article, transcription, notes de cours…) ; Lesson Loom permet seulement d'envoyer une ou plusieurs séances en un clic
 
-Aucune installation. Double-clic sur `quizloom.html` pour ouvrir.
+Aucune installation, deux façons de l'ouvrir :
+
+- **En ligne**, sans téléchargement ni mot de passe : [lessonloom.fr/app/quizloom.html](https://lessonloom.fr/app/quizloom.html)
+- **Téléchargé** : double-clic sur `quizloom.html`
+
+Les deux versions sont les mêmes. QuizLoom ne garde pas vos questions : elles partent dans Pronote ou dans un quiz web. Seul le réglage **⚙ Settings** (adresse de base du quiz web) est retenu par le navigateur : à saisir une fois dans chaque version.
 
 > ### Où va le contenu
 >
