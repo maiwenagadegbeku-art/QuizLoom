@@ -9,8 +9,8 @@ Outil standalone pour enseignants d'anglais LV1 (collège / lycée). QuizLoom tr
 ## Prérequis
 
 - Un navigateur moderne (Chrome, Firefox, Edge)
-- Un compte Claude.ai (abonnement existant suffisant)
-- Lesson Loom (pour exporter le contenu des séances)
+- Un assistant conversationnel : Claude.ai par défaut (un abonnement existant suffit), ou celui de votre choix
+- Lesson Loom : facultatif. Tout texte collé convient (article, transcription, notes de cours…) ; Lesson Loom permet seulement d'envoyer une ou plusieurs séances en un clic
 
 Aucune installation. Double-clic sur `quizloom.html` pour ouvrir.
 
@@ -36,8 +36,8 @@ Génère le prompt      Colle · Envoie           Colle la réponse      Importe
 
 **Apporter le contenu de la séance** — deux modes au choix :
 
-- **Coller du texte** : dans Lesson Loom, ouvre une séance → menu Exporter → ⚡ Copier pour QuizLoom → un sélecteur permet de choisir 1, 2 ou plusieurs séances → colle ici
-- **Importer un RTF** : importe directement le fichier `.rtf` exporté par Lesson Loom
+- **Coller du texte** : n'importe quel texte, ou depuis Lesson Loom : ouvre une séance → menu Exporter → ⚡ Copier pour QuizLoom → un sélecteur permet de choisir 1, 2 ou plusieurs séances → colle ici
+- **Importer un RTF** : le fichier `.rtf` exporté par Lesson Loom, ou un fichier `.txt`
 
 Les deux modes donnent le même résultat.
 
@@ -53,6 +53,8 @@ Un compteur sous le texte indique le nombre de caractères. La séance est prise
 | **Angle de contenu** *(optionnel)* | **Compréhension** : littérale, inférence · **Langue** : vocabulaire, grammaire, connecteurs logiques · **Autre** : civilisation / culture · ou *Tout — mélange équilibré* |
 
 Clique sur **⚡ Générer le prompt** → copie le prompt → ouvre [claude.ai](https://claude.ai) → colle et envoie.
+
+Le prompt contient aussi des **règles de qualité** : propositions fausses plausibles (faux amis, calques du français, mauvais temps, mauvaise préposition), de longueur comparable à la bonne réponse, jamais « All of the above », autant de True que de False, aucun renvoi à un mot souligné ou à une image que l'élève ne verra pas.
 
 ---
 
@@ -84,7 +86,7 @@ sont séparés par une ligne vide. Dans chaque bloc : `C=` la consigne adressée
 préfixe.
 
 Un format plus simple, sans tag ni `C=` ni `E=`, reste accepté : QuizLoom traite alors le
-bloc comme un QCM. Mais l'explication `E=` alimente le quiz web, et sans elle les élèves
+bloc comme un QCM. Mais l'explication `E=` alimente le quiz web **et Pronote**, et sans elle les élèves
 n'ont aucun retour après leur réponse.
 
 `C=` est une consigne générique — *Choose the correct answer.* — jamais la
@@ -100,12 +102,16 @@ QuizLoom compte les questions en direct et vérifie le format. **Si un bloc est 
 > plutôt que de fabriquer une question dont la bonne réponse serait fausse.
 > Remettez la question sur sa propre ligne et régénérez.
 
+**Un encadré violet « À relire »** signale en plus, dès le collage, les erreurs de contenu fréquentes chez les assistants : une proposition ou une question en double, une explication `E=` qui hésite (« Wait, let me check… »), un renvoi à un mot souligné ou à une image que l'élève ne verra pas, une explication qui contredit la bonne réponse d'un Vrai/Faux. Rien n'est bloqué ni modifié : c'est une invitation à relire la question.
+
 **Remplis les métadonnées** :
 - Nom du QCM (ex : `Séance 3 — Vocab`)
 - Classe / Niveau (ex : `3E`, `2NDE`…)
 - Matière (pré-remplie : `Anglais`)
 
 Coche **Mélanger l'ordre des réponses** (recommandé) → clique **🧩 Générer le fichier XML Pronote** → **⬇️ Télécharger le .xml**.
+
+**Cases à cocher pour tous les QCM** (décochée par défaut) : un QCM à une seule bonne réponse s'affiche lui aussi en cases à cocher, dans Pronote comme dans le quiz web, et la consigne « Choose the correct answer. » ou « …answers. » devient « Choose the correct answer(s). ». L'élève ne sait plus combien de réponses sont justes. Les Vrai/Faux ne changent pas. Cocher toutes les cases ne rapporte rien : le quiz web exige la combinaison exacte, et Pronote compte la question fausse dès qu'une mauvaise case est cochée (réglage par défaut).
 
 ---
 
@@ -114,14 +120,33 @@ Coche **Mélanger l'ordre des réponses** (recommandé) → clique **🧩 Géné
 La même réponse peut aussi devenir un **quiz jouable dans le navigateur** : un fichier HTML autonome, à mettre en ligne ou à intégrer en iframe sur n'importe quel site.
 
 1. Donne un titre au quiz — c'est celui que verront les élèves
-2. Clique **🌐 Export web quiz**
-3. **⬇️ Download HTML** pour récupérer le fichier
+2. Coche **Garder l'ordre des questions** si tu veux que tous les élèves aient les questions dans l'ordre de la liste (décochée par défaut : les questions sont mélangées à chaque partie). Les propositions de réponse, elles, sont toujours mélangées dans le quiz web
+3. Clique **🌐 Export web quiz**
+4. **⬇️ Download HTML** pour récupérer le fichier
 
-**Réglage à faire une seule fois** — le bouton **⚙ Settings**, tout en bas de la page, sous le XML : indique l'adresse de base de ton site, par exemple `https://mon-site.fr/quiz/`. QuizLoom construit alors l'adresse complète de chaque quiz exporté, que tu peux copier d'un clic (**📋 Copy URL**) pour la donner à tes élèves.
+**Réglage à faire une seule fois** — le bouton **⚙ Settings**, sous le XML, juste avant l'étape 3 : indique l'adresse de base de ton site, par exemple `https://mon-site.fr/quiz/`. QuizLoom construit alors l'adresse complète de chaque quiz exporté, que tu peux copier d'un clic (**📋 Copy URL**) pour la donner à tes élèves.
 
 Sans cette adresse de base, le bouton **📋 Copy URL** ne copie que le **nom du fichier**, pas une adresse : renseigne-la avant de partager un lien.
 
 Le fichier obtenu ne dépend d'aucun serveur : il se joue tel quel.
+
+#### Intégrer le quiz dans une page
+
+Le quiz envoie sa hauteur à la page qui l'accueille, à chaque changement (question, correction, résultats). Pour que le cadre s'ajuste tout seul, sans barre de défilement, la page doit écouter ce message. Colle ce code dans la page, une seule fois, même s'il y a plusieurs quiz :
+
+```html
+<iframe src="https://mon-site.fr/quiz/mon-quiz.html" style="width:100%;border:0" height="500"></iframe>
+<script>
+window.addEventListener("message", function (e) {
+  if (!e.data || e.data.type !== "quizloom-height") return;
+  document.querySelectorAll("iframe").forEach(function (f) {
+    if (f.contentWindow === e.source) f.style.height = e.data.height + "px";
+  });
+});
+</script>
+```
+
+Garde `border:0` : avec une bordure, le cadre ne correspond plus exactement à la hauteur envoyée, et une barre de défilement peut réapparaître. Sans ce code, le quiz fonctionne quand même, dans un cadre de hauteur fixe qu'on fait défiler.
 
 ---
 
@@ -136,10 +161,14 @@ Sélectionne le fichier `.xml` téléchargé. Relis toujours le QCM avant de le 
 ## Fonctionnalités
 
 - **Deux sorties** à partir d'une seule réponse : XML Pronote et quiz web interactif
+- **Quiz web** : explication `E=` affichée à la correction · écran de résultats avec les erreurs, et un lien pour revoir toutes les réponses · **Redo wrong answers only**, avec un score à part pour chaque tentative · ordre des questions mélangé ou gardé, au choix · hauteur ajustée automatiquement dans une page qui l'intègre
 - **Détection automatique** du format `V=` — un bandeau signale les blocs mal formés, avec correction sur place
+- **Encadré « À relire »** — doublons, hésitations de l'assistant, renvois invisibles, Vrai/Faux contredit ; jamais bloquant
+- **Règles de qualité dans le prompt** — propositions fausses plausibles, tirées des erreurs typiques d'élèves francophones
+- **Cases à cocher pour tous les QCM** (optionnel) — pour ne pas révéler le nombre de bonnes réponses
 - **Comptage en direct** des questions pendant la saisie
 - **Compteur de caractères** de la séance, avec un avertissement au-delà de 15 000
-- **Mélange des réponses** pour éviter les patterns (optionnel)
+- **Mélange des réponses** dans le XML Pronote pour éviter les patterns (optionnel ; dans le quiz web, les propositions sont toujours mélangées)
 - **Bouton Effacer** sur chaque zone de saisie
 - **Guide & Démo** — tour interactif en 10 étapes + séance démo Fairy Tales (2NDE B1+)
 - **Copier ces consignes seules** — pour réutiliser le format sans le contenu de la séance
@@ -150,7 +179,12 @@ Sélectionne le fichier `.xml` téléchargé. Relis toujours le QCM avant de le 
 
 ## Compatibilité Pronote
 
-Le XML généré est compatible avec le format d'import Pronote (questions à choix multiples, fraction de points proportionnelle au nombre de bonnes réponses, encodage UTF-8).
+Le XML généré est compatible avec le format d'import Pronote (questions à choix multiples, encodage UTF-8). Import réel vérifié dans Pronote.
+
+- **Points** : répartis entre les bonnes réponses pour faire toujours 100 % (34 + 33 + 33 avec trois bonnes réponses).
+- **Explication `E=`** : envoyée avec chaque proposition ; Pronote l'affiche sous la réponse que l'élève a cochée, à la correction.
+- **Fichier robuste** : un « -- » dans le nom du QCM, un caractère invisible copié depuis Word ou un PDF, un « & » ou un « < » dans une question ne font plus refuser le fichier.
+- **Réglage à laisser décoché** : dans Pronote, *Modalités d'exécution → « Attribuer les points selon les % définis pour chaque réponse »*. Les propositions fausses de QuizLoom valent 0 % : avec ce réglage, un élève qui coche tout aurait tous les points. Avec le réglage par défaut, une case fausse cochée rend la question fausse.
 
 ---
 
@@ -164,7 +198,8 @@ Dans Lesson Loom, le menu **Exporter → ⚡ Copier pour QuizLoom** ouvre un sé
 
 - Le contenu de la séance est pris en compte jusqu'à 15 000 caractères (une séance complète, documents compris) ; au-delà, un avertissement s'affiche et la fin n'est pas envoyée
 - La qualité du QCM dépend du contenu fourni — plus la séance est détaillée, meilleures sont les questions
-- Les libellés de l'étape 3 sont en anglais : ⚙ Settings, 🌐 Export web quiz, 📋 Copy URL, ⬇️ Download HTML, ainsi que le réglage « Base URL for web export »
+- Les libellés de l'étape 3 sont en anglais : ⚙ Settings, Quiz title (shown to students), 🌐 Export web quiz, 📋 Copy URL, ⬇️ Download HTML, ainsi que le réglage « Base URL for web export »
+- Le quiz web, côté élève, est en anglais : boutons et messages (Next, See results, Well done!, Redo wrong answers only…)
 - Toujours relire et valider les questions avant diffusion aux élèves
 
 ---

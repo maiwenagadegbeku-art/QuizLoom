@@ -100,6 +100,11 @@ select { cursor: pointer; }
 .live-pill { padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; background: var(--panel); color: var(--text-muted); }
 .live-pill.ok { color: var(--accent); }
 .live-pill.warn { color: var(--warn); }
+.live-pill.relire { color: var(--accent2); }
+/* QL10 : encadré « À relire » (contrôles de contenu, jamais bloquants) */
+.relire-box { margin: 8px 0 12px; padding: 10px 13px; border-radius: 9px; background: var(--panel); border-left: 3px solid var(--accent2); font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+.relire-head { font-weight: 700; color: var(--accent2); margin-bottom: 4px; }
+.relire-item { padding: 2px 0; }
 
 /* ── Checkbox ── */
 .option-row { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; font-size: 12.5px; color: var(--text-muted); }
@@ -259,7 +264,7 @@ select { cursor: pointer; }
   <div class="logo">⚡</div>
   <div>
     <div class="app-name">Quiz<span>Loom</span></div>
-    <div class="app-sub">De ta séance Lesson Loom à un QCM Pronote ou quiz web interactif</div>
+    <div class="app-sub">D'une séance Lesson Loom ou de n'importe quel texte à un QCM Pronote ou un quiz web interactif</div>
   </div>
   <button id="tourBtn" onclick="startTour()" style="margin-left:auto;padding:8px 16px;border-radius:9px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap" onmouseover="this.style.background='var(--panel)'" onmouseout="this.style.background='var(--card)'">✦ Guide &amp; Démo</button>
 </header>
@@ -312,7 +317,7 @@ select { cursor: pointer; }
 
   <div id="pane1-text">
     <div class="textarea-wrap">
-      <textarea id="pasteArea1" placeholder="Colle ici le contenu de ta séance ou séquence Lesson Loom…" oninput="updateBtn1()" onpaste="setTimeout(updateBtn1,0)" onkeyup="updateBtn1()"></textarea>
+      <textarea id="pasteArea1" placeholder="Colle ici le contenu de ta séance Lesson Loom, ou n'importe quel texte : article, transcription, notes de cours…" oninput="updateBtn1()" onpaste="setTimeout(updateBtn1,0)" onkeyup="updateBtn1()"></textarea>
       <button class="clear-btn" onclick="clearText1()">Effacer</button>
     </div>
   </div>
@@ -320,7 +325,7 @@ select { cursor: pointer; }
   <div id="pane1-rtf" style="display:none">
     <div class="drop-zone" id="dropZone1" onclick="document.getElementById('fileInput1').click()">
       <div class="drop-icon">📁</div>
-      <div class="drop-label" id="dropLabel1">Cliquer pour choisir un fichier RTF exporté par Lesson Loom</div>
+      <div class="drop-label" id="dropLabel1">Cliquer pour choisir un fichier RTF exporté par Lesson Loom, ou un fichier .txt</div>
       <input type="file" id="fileInput1" accept=".rtf,.txt" style="display:none" onchange="handleFile1(this)">
     </div>
     <div class="preview" id="preview1"></div>
@@ -418,6 +423,7 @@ E=The text says the wolf attacks the grandmother.</pre>
     <button class="clear-btn" onclick="clearText2()">Effacer</button>
   </div>
   <div class="live-stats" id="liveStats2"></div>
+  <div class="relire-box" id="relireBox2" style="display:none"></div>
 
   <div class="grid3" style="margin-top:16px">
     <div class="field">
@@ -437,6 +443,10 @@ E=The text says the wolf attacks the grandmother.</pre>
   <div class="option-row">
     <input type="checkbox" id="shuffleAnswers" checked>
     <label for="shuffleAnswers">Mélanger l'ordre des réponses (recommandé)</label>
+  </div>
+  <div class="option-row">
+    <input type="checkbox" id="ql11CasesQcm">
+    <label for="ql11CasesQcm">Cases à cocher pour tous les QCM — l’élève ne sait pas combien de réponses sont justes (Pronote et quiz web)</label>
   </div>
 
   <button class="btn-gen" id="genBtn2" onclick="convertToXML()" disabled>
@@ -662,6 +672,22 @@ function updateFormatHint() {
   }
 }
 
+// QL8 : règles de qualité ajoutées au prompt (lignes QCM et V/F selon les formats cochés)
+function ql8Qualite(formats) {
+  const qcm = formats.includes('qcm'), vf = formats.includes('vf');
+  const l = [];
+  if (qcm) {
+    l.push("- Les propositions fausses sont plausibles : elles reprennent des erreurs fréquentes\n  d'élèves francophones (faux amis, calques du français, mauvais temps ou mauvaise\n  préposition, mot proche par la forme ou le sens). Aucune n'est juste ni équivalente\n  à la bonne réponse.");
+    l.push("- Toutes les propositions d'une question ont une longueur et une forme comparables :\n  la bonne réponse ne doit pas se repérer parce qu'elle est plus longue ou plus précise.");
+    l.push("- Jamais « All of the above », « None of the above » ni « Both A and B ».");
+  }
+  l.push("- Varie les questions : pas plus de deux construites sur le même modèle.");
+  if (vf) l.push("- Vrai/Faux : équilibre à peu près les réponses True et False.");
+  l.push("- L'élève ne voit que du texte brut : ne renvoie jamais à un mot souligné, en gras ou\n  en couleur, ni à une image. Cite le mot entre guillemets (ex : What does \"actually\" mean?).");
+  l.push("- Vérifie chaque bonne réponse avant d'écrire E= : E= ne montre jamais d'hésitation\n  (pas de « Wait », « Actually, the answer is… »).");
+  return 'QUALITÉ DES QUESTIONS :\n' + l.join('\n');
+}
+
 // ── Step 1: Build prompt ──
 function buildPrompt() {
   const rawText = mode1 === 'text' ? document.getElementById('pasteArea1').value.trim() : extractedText1;
@@ -701,6 +727,8 @@ ${FORMAT_HEADER}
 
 ${formatBlocks}
 
+${ql8Qualite(formats)}
+
 ── CONTENU DE LA SÉANCE ──
 ${content}
 ──────────────────────────`;
@@ -724,7 +752,7 @@ function copyPrompt() {
 function copyFormat() {
   const formats = getCheckedFormats();
   const keys = formats.length ? formats : ['qcm'];
-  const txt = FORMAT_HEADER + '\n\n' + keys.map(k => FORMAT_DEFS[k].instr).join('\n\n');
+  const txt = FORMAT_HEADER + '\n\n' + keys.map(k => FORMAT_DEFS[k].instr).join('\n\n') + '\n\n' + ql8Qualite(keys);
   navigator.clipboard.writeText(txt).then(() => {
     flashCopy('copyFmtBtn', '✅ Copié !', '📋 Copier ces consignes seules');
   });
@@ -741,6 +769,7 @@ function onText2Input() {
 function clearText2() {
   document.getElementById('pasteArea2').value = '';
   document.getElementById('liveStats2').innerHTML = '';
+  ql10Afficher([]);
   document.getElementById('genBtn2').disabled = true;
   step2Forced = {};
 }
@@ -748,7 +777,7 @@ function clearText2() {
 function updateLiveStats2() {
   const txt = document.getElementById('pasteArea2').value.trim();
   const el = document.getElementById('liveStats2');
-  if (!txt) { el.innerHTML = ''; return; }
+  if (!txt) { el.innerHTML = ''; ql10Afficher([]); return; }
   const { questions } = parseQuiz(txt, step2Forced);
   const valid = questions.filter(q => q.valid);
   const flagged = questions.filter(q => q.status === 'fallback' || q.status === 'error');
@@ -758,7 +787,45 @@ function updateLiveStats2() {
   if (nQcm) pills += `<span class="live-pill">${nQcm} QCM</span>`;
   if (nVf) pills += `<span class="live-pill">${nVf} V/F</span>`;
   if (flagged.length) pills += `<span class="live-pill warn">⚠️ ${flagged.length} à vérifier</span>`;
+  const relire = ql10Controles(questions);
+  if (relire.length) pills += `<span class="live-pill relire">🔎 ${relire.length} à relire</span>`;
   el.innerHTML = pills;
+  ql10Afficher(relire);
+}
+
+// QL10 : contrôles de contenu sans IA, jamais bloquants (rien n'est modifié)
+const QL10_HESITE = /(^|[.!?]\s+)(wait\b|oops\b|hmm\b|actually,\s+the\s+(correct\s+)?answer|i made a mistake|let me (re-?check|correct)|correction\s*:|attends\b|oups\b|en fait,\s+la\s+bonne\s+réponse|je me suis trompée?)/i;
+const QL10_INVISIBLE = /\b(underlined|in bold|bolded|in italics|highlighted|in (red|blue|green|yellow)|(picture|image|photo|chart|graph|diagram|map|drawing) (below|above)|souligné|en gras|en italique|surligné|(image|photo|illustration) ci-(dessous|dessus))\b/i;
+function ql10Norm(s) { return (s || '').toLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9à-ÿ' ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+function ql10Controles(questions) {
+  const valid = questions.filter(q => q.valid), vues = {}, res = [];
+  valid.forEach(q => {
+    const msgs = [], k = ql10Norm(q.text);
+    if (k && vues[k]) msgs.push('même question que Q' + vues[k].num);
+    else if (k) vues[k] = q;
+    const props = {};
+    q.answers.forEach(a => { const n = ql10Norm(a.text); if (n && props[n]) msgs.push('proposition en double : « ' + escXml(a.text) + ' »'); props[n] = 1; });
+    if (QL10_HESITE.test(q.explanation || '')) msgs.push('l’explication E= hésite ou se corrige');
+    if (QL10_INVISIBLE.test([q.consigne, q.text, q.explanation].concat(q.answers.map(a => a.text)).join(' \n ')))
+      msgs.push('renvoie à une mise en forme ou une image que l’élève ne verra pas');
+    if (q.type === 'vf') {
+      const bonne = ((q.answers.find(a => a.correct) || {}).text || '').trim(), e = (q.explanation || '').trim();
+      const dit = /^(false|faux|no)\b/i.test(e) ? 'f' : /^(true|vrai|yes)\b/i.test(e) ? 't' : '';
+      const juste = /^(true|vrai)$/i.test(bonne) ? 't' : /^(false|faux)$/i.test(bonne) ? 'f' : '';
+      if (dit && juste && dit !== juste) msgs.push('E= contredit la bonne réponse (V=' + escXml(bonne) + ')');
+    }
+    if (msgs.length) res.push({ q, msgs });
+  });
+  return res;
+}
+function ql10Afficher(liste) {
+  const box = document.getElementById('relireBox2');
+  if (!box) return;
+  if (!liste.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  const n = liste.length;
+  box.innerHTML = `<div class="relire-head">🔎 ${n} question${n > 1 ? 's' : ''} à relire — rien n’est bloqué, l’export reste possible</div>` +
+    liste.map(x => `<div class="relire-item"><strong>Q${x.q.num}</strong> « ${escXml(x.q.text.slice(0, 55))}${x.q.text.length > 55 ? '…' : ''} » — ${x.msgs.join(' · ')}</div>`).join('');
+  box.style.display = 'block';
 }
 
 function stripMarkdown(raw) {
@@ -910,22 +977,49 @@ function shuffleArray(arr) {
 function escXml(str) { return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function cdata(str) { const s = String(str); return '<![CDATA[' + (s.includes(']]>') ? s.split(']]>').join(']]]]><![CDATA[>') : s) + ']]>'; }
 
+// QL7 : fichier Pronote robuste
+// Commentaire XML : « -- » y est interdit, et il ne peut pas finir par « - » (nom « Séance 3 -- Vocab »)
+function ql7Commentaire(str) { return String(str).replace(/-{2,}/g, m => m.split('').join(' ')).replace(/-$/, '- '); }
+// Caractères de contrôle interdits en XML (copiés depuis Word ou un PDF) : saut de ligne Word et saut de page → espace, le reste retiré
+function ql7SansInterdits(xml) { return xml.replace(/[\x0B\x0C]/g, ' ').replace(/[\x00-\x08\x0E-\x1F\uFFFE\uFFFF]/g, ''); }
+// Points d'une bonne réponse : le reste de la division va aux premières, pour un total de 100 (34 + 33 + 33)
+function ql7Fraction(nb, rang) { if (!nb) return 0; const base = Math.floor(100 / nb); return base + (rang < 100 - base * nb ? 1 : 0); }
+// Énoncé en HTML dans Pronote : & < > écrits tels quels (« x <b » ouvrait une balise)
+function ql7Html(str) { return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+// QL9 : explication E= envoyée dans Pronote, en texte simple (Pronote n'y affiche pas le HTML)
+// 'toutes' : sur chaque proposition (l'élève la voit quelle que soit sa réponse) ; 'bonnes' : sur les bonnes seulement
+const QL9_FEEDBACK = 'toutes';
+function ql9Feedback(q, a) {
+  const e = (q.explanation || '').trim();
+  if (!e || (QL9_FEEDBACK === 'bonnes' && !a.correct)) return '';
+  return `    <feedback>\n      <text>${cdata(e)}</text>\n    </feedback>\n`;
+}
+
+// QL11 : option « cases à cocher pour tous les QCM » (Pronote et quiz web) ; les Vrai/Faux ne changent pas
+function ql11Consigne(c) { return /^Choose the correct answers?\.$/.test((c || '').trim()) ? 'Choose the correct answer(s).' : c; }
+function ql11Appliquer(qs) {
+  const cb = document.getElementById('ql11CasesQcm');
+  if (!cb || !cb.checked) return qs;
+  return qs.map(q => q.type !== 'qcm' ? q : Object.assign({}, q, { single: false, consigne: ql11Consigne(q.consigne) }));
+}
+
 function buildXML(questions, meta, shuffle) {
   const infos = `<infos><name>${escXml(meta.nom)}</name><answernumbering>123</answernumbering><niveau>${escXml(meta.niveau)}</niveau><matiere>${escXml(meta.matiere)}</matiere></infos>`;
-  let xml = `<?xml version="1.0" encoding="UTF-8"?>\n<quiz>\n<!--${escXml(meta.nom || 'QCM')}-->\n`;
+  let xml = `<?xml version="1.0" encoding="UTF-8"?>\n<quiz>\n<!--${ql7Commentaire(escXml(meta.nom || 'QCM'))}-->\n`;
   xml += `<question type="category">\n  <category>\n    <text>${cdata(infos)}</text>\n  </category>\n</question>\n`;
   questions.forEach(q => {
     const correctCount = q.answers.filter(a => a.correct).length;
-    const fraction = Math.round(100 / correctCount);
     const orderedAnswers = shuffle ? shuffleArray(q.answers) : q.answers;
     xml += `<question type="multichoice">\n`;
-    const qhtml = (q.consigne ? '<p><em>' + q.consigne + '</em></p>' : '') + '<p>' + q.text + '</p>';
+    const qhtml = (q.consigne ? '<p><em>' + ql7Html(q.consigne) + '</em></p>' : '') + '<p>' + ql7Html(q.text) + '</p>';
     xml += `  <questiontext format="html">\n    <text>${cdata(qhtml)}</text>\n  </questiontext>\n`;
     xml += `  <externallink/>\n  <usecase>1</usecase>\n  <defaultgrade>1</defaultgrade>\n  <editeur>0</editeur>\n  <single>${q.single ? 'true' : 'false'}</single>\n`;
-    orderedAnswers.forEach(a => { xml += `  <answer fraction="${a.correct ? fraction : 0}" format="plain_text">\n    <text>${cdata(a.text)}</text>\n  </answer>\n`; });
+    let rang = 0;
+    orderedAnswers.forEach(a => { xml += `  <answer fraction="${a.correct ? ql7Fraction(correctCount, rang++) : 0}" format="plain_text">\n    <text>${cdata(a.text)}</text>\n${ql9Feedback(q, a)}  </answer>\n`; });
     xml += `</question>\n`;
   });
-  return xml + `</quiz>`;
+  return ql7SansInterdits(xml + `</quiz>`);
 }
 
 function convertToXML() {
@@ -957,7 +1051,7 @@ function convertToXML() {
   renderRepliBanner(questions);
 
   if (valid.length === 0) { document.getElementById('xmlBox').textContent = '— Aucune question valide détectée. Vérifie le format (tag [QCM]/[VF], bonne réponse avec V=). —'; lastXML = ''; }
-  else { lastXML = buildXML(valid, meta, shuffle); document.getElementById('xmlBox').textContent = lastXML; }
+  else { lastXML = buildXML(ql11Appliquer(valid), meta, shuffle); document.getElementById('xmlBox').textContent = lastXML; }
 
   document.getElementById('result2').style.display = 'block';
   resetCopyBtn('copyBtn2', '📋 Copier le XML');
@@ -1071,7 +1165,7 @@ function exportWebQuiz() {
     level: niveau,
     generated: new Date().toISOString().slice(0, 10),
     keepOrder: !!(document.getElementById('keepOrder') && document.getElementById('keepOrder').checked), // QL3
-    questions: valid.map(q => ({
+    questions: ql11Appliquer(valid).map(q => ({
       type: q.type,
       text: q.text,
       instruction: q.consigne || '',
@@ -1159,7 +1253,7 @@ function buildWebQuizHTML(data) {
 '*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }',
 'html { background: var(--quiz-bg); }',
 'body { font-family: "Inter", system-ui, sans-serif; font-size: 15px; background: var(--quiz-bg); color: var(--quiz-text); min-height: 100vh; margin: 0; padding: 20px 16px; }',
-'#quiz-app { width: 100%; max-width: 700px; margin: 0 auto; }',
+'#quiz-app { width: 100%; max-width: 700px; margin: 0 auto; display: flow-root; }',
 '.start-screen { text-align: center; padding: 48px 24px; }',
 '.start-screen h1 { font-size: 22px; font-weight: 700; margin-bottom: 8px; color: var(--quiz-text); }',
 '.start-screen .level { display: inline-block; padding: 3px 12px; border-radius: 99px; background: var(--quiz-primary-light); color: var(--quiz-primary); font-size: 13px; font-weight: 600; margin-bottom: 16px; }',
@@ -1223,7 +1317,21 @@ function buildWebQuizHTML(data) {
 '  var idxs = indices || (DATA.keepOrder ? DATA.questions.map(function(_, i) { return i; }) : shuffle(DATA.questions.map(function(_, i) { return i; })));',
 '  SQ = idxs.map(function(i) { var q = JSON.parse(JSON.stringify(DATA.questions[i])); q._oi = i; q.answers = shuffle(q.answers); return q; });',
 '}',
-'function emitH() { try { window.parent.postMessage({ type: "quizloom-height", height: app.offsetHeight + 40 }, "*"); } catch(e) {} }',
+'var lastH = 0, fitOk = false, fitT = null;',
+'function emitH() {',
+'  var h = app.offsetHeight + 40;',
+'  if (h === lastH) return;',
+'  lastH = h;',
+'  try { window.parent.postMessage({ type: "quizloom-height", height: h }, "*"); } catch(e) {}',
+'  if (window.parent === window) return;',
+'  var root = document.documentElement;',
+'  if (fitOk) root.style.overflowY = "hidden";',
+'  clearTimeout(fitT);',
+'  fitT = setTimeout(function() {',
+'    fitOk = Math.abs(window.innerHeight - h) <= 2;',
+'    root.style.overflowY = fitOk ? "hidden" : "";',
+'  }, 400);',
+'}',
 'if (typeof ResizeObserver !== "undefined") new ResizeObserver(emitH).observe(app);',
 'window.addEventListener("resize", emitH);',
 '',
@@ -1391,17 +1499,17 @@ const TOUR_STEPS = [
   {
     target: null,
     title: 'Étape 1 / 10',
-    text: 'Bienvenue dans QuizLoom\u00a0! Tu pars d\u2019une séance Lesson Loom et tu obtiens soit un QCM importable dans Pronote, soit un quiz web interactif à intégrer sur un site. Ce tour te montre comment.'
+    text: 'Bienvenue dans QuizLoom\u00a0! Tu pars d’une séance Lesson Loom <b>ou de n’importe quel texte</b>, et tu obtiens soit un QCM importable dans Pronote, soit un quiz web interactif à intégrer sur un site. Ce tour te montre comment.'
   },
   {
     target: '#pane1-text',
     title: 'Étape 2 / 10',
-    text: 'Dans Lesson Loom, ouvre une séance \u2192 menu Exporter \u2192 \u26a1 Copier pour QuizLoom. Un sélecteur te permet de choisir 1, 2 ou toute la séquence. Le texte se copie dans le presse-papier — colle-le ici.'
+    text: 'Dans Lesson Loom\u00a0: ouvre une séance → Exporter → ⚡ Copier pour QuizLoom, choisis 1, 2 ou toute la séquence, puis colle le texte ici. <b>Sans Lesson Loom, colle n’importe quel texte.</b>'
   },
   {
     target: '.tabs',
     title: 'Étape 3 / 10',
-    text: 'Tu peux aussi importer directement le fichier RTF exporté par Lesson Loom. Les deux modes donnent le même résultat.'
+    text: 'Tu peux aussi importer directement le fichier RTF exporté par Lesson Loom, <b>ou un fichier .txt</b>. Les deux modes donnent le même résultat.'
   },
   {
     target: '.format-checks',
@@ -1416,12 +1524,12 @@ const TOUR_STEPS = [
   {
     target: '#result1',
     title: 'Étape 6 / 10',
-    text: 'Copie le prompt, ouvre Claude.ai, colle et envoie. Claude génère les questions dans le bon format. Reviens ici avec sa réponse pour l\u2019étape suivante.'
+    text: 'Copie le prompt, ouvre Claude.ai <b>(ou l’assistant de ton choix)</b>, colle et envoie. Il génère les questions dans le bon format. Reviens ici avec sa réponse pour l’étape suivante.'
   },
   {
     target: '#pasteArea2',
     title: 'Étape 7 / 10',
-    text: 'Colle ici la réponse de Claude. QuizLoom compte les questions en direct et vérifie le format. Si un bloc est mal repéré, un petit menu te laisse corriger son format sur place, sans tout régénérer.'
+    text: 'Colle ici la réponse de Claude. QuizLoom compte les questions et vérifie le format\u00a0; un petit menu corrige sur place un bloc mal repéré. <b>Tu as déjà tes questions\u00a0? Écris-les dans ce format et commence ici.</b>'
   },
   {
     target: '#genBtn2',
@@ -1431,7 +1539,7 @@ const TOUR_STEPS = [
   {
     target: '#genBtnWeb',
     title: 'Étape 9 / 10',
-    text: 'Pour le web\u00a0: donne un titre et clique pour exporter un quiz interactif en un seul fichier HTML. Il se joue dans le navigateur et s\u2019intègre sur n\u2019importe quel site (en iframe). Idéal pour la révision en autonomie.'
+    text: 'Pour le web\u00a0: donne un titre, <b>coche «\u00a0Garder l’ordre des questions\u00a0» si besoin</b>, puis clique pour exporter un quiz interactif en un seul fichier HTML, à intégrer sur n’importe quel site. Idéal pour la révision en autonomie.'
   },
   {
     target: null,
@@ -1531,6 +1639,16 @@ function renderTourStep() {
 function positionSpotlight(el, bubble, spotlight) {
   const pad = 8;
   const r = el.getBoundingClientRect();
+  // QL6 : cible encore masquée (ex. zone du prompt avant génération) → bulle centrée, sans projecteur
+  if (!r.width && !r.height) {
+    spotlight.style.display = 'none';
+    bubble.style.top = '50%';
+    bubble.style.left = '50%';
+    bubble.style.transform = 'translate(-50%, -50%)';
+    bubble.style.removeProperty('bottom');
+    bubble.style.removeProperty('right');
+    return;
+  }
   spotlight.style.display = 'block';
   spotlight.style.left = (r.left - pad) + 'px';
   spotlight.style.top = (r.top - pad) + 'px';
@@ -1538,19 +1656,20 @@ function positionSpotlight(el, bubble, spotlight) {
   spotlight.style.height = (r.height + pad * 2) + 'px';
 
   // Position bubble: prefer below, fallback above
-  const bw = 320, bh = 180;
+  const bw = 320;
   const spaceBelow = window.innerHeight - r.bottom - pad;
   const spaceAbove = r.top - pad;
 
   bubble.style.removeProperty('transform');
   bubble.style.width = bw + 'px';
+  const bh = bubble.offsetHeight || 180; // QL6 : vraie hauteur de la bulle (180 était trop court)
 
   if (spaceBelow > bh + 20) {
     bubble.style.top = (r.bottom + pad + 12) + 'px';
   } else if (spaceAbove > bh + 20) {
     bubble.style.top = (r.top - bh - pad - 12) + 'px';
   } else {
-    bubble.style.top = Math.max(16, r.top) + 'px';
+    bubble.style.top = Math.max(16, Math.min(r.top, window.innerHeight - bh - 16)) + 'px'; // QL6 : jamais hors de l'écran
   }
 
   // Horizontal: align left of target, but clamp to viewport
