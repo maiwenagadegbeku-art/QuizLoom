@@ -334,6 +334,16 @@ select { cursor: pointer; }
   <div class="ql1-cpt" id="ql1Cpt"></div>
   <div class="ql1-warn" id="ql1Warn"></div>
 
+  <!-- QL12 : langue du quiz (l'interface reste en français) -->
+  <div class="field" style="margin-top:16px">
+    <label>Langue du quiz</label>
+    <div class="format-checks">
+      <label class="fmt-check"><input type="radio" name="ql12Langue" value="en" checked onchange="ql12Changer(this.value)"> Anglais</label>
+      <label class="fmt-check"><input type="radio" name="ql12Langue" value="es" onchange="ql12Changer(this.value)"> Espagnol</label>
+      <label class="fmt-check"><input type="radio" name="ql12Langue" value="de" onchange="ql12Changer(this.value)"> Allemand</label>
+    </div>
+  </div>
+
   <div class="grid2cfg">
     <div class="field">
       <label>Questions</label>
@@ -354,7 +364,7 @@ select { cursor: pointer; }
 
   <div class="field" style="margin-top:14px">
     <label>Formats de question</label>
-    <div class="format-checks">
+    <div class="format-checks" id="fmtChecks">
       <label class="fmt-check"><input type="checkbox" id="fmt-qcm" checked onchange="updateFormatHint()"> QCM</label>
       <label class="fmt-check"><input type="checkbox" id="fmt-vf" onchange="updateFormatHint()"> Vrai / Faux</label>
     </div>
@@ -405,7 +415,7 @@ select { cursor: pointer; }
 
   <div class="format-tip">
     💡 <strong>Format attendu</strong> — Claude génère chaque question dans un bloc tagué (le format est déjà inclus dans le prompt) : un tag <code>[QCM]</code> ou <code>[VF]</code>, la bonne réponse en <code>V=</code>, une consigne <code>C=</code> et une explication <code>E=</code> optionnelles.
-    <pre>[QCM]
+    <pre id="ql12Exemple">[QCM]
 C=Choose the correct answer.
 What is the capital of the UK?
 V=London
@@ -591,6 +601,82 @@ const FORMAT_HEADER = `FORMAT DE SORTIE — à respecter exactement :
 - Ne les omets jamais : les deux lignes sont attendues sur TOUS les blocs, quel que soit le format.
 - Pas de numérotation, pas de gras, pas de puces.`;
 
+// QL12 : langue du quiz. En anglais, tout reste identique : les textes d'origine sont utilisés tels quels.
+const QL12 = {
+  es: {
+    nom: 'espagnol', matiere: 'Espagnol',
+    cQcm: 'Elige la respuesta correcta.', cVf: '¿Verdadero o falso?',
+    exQcm: 'C=Elige la respuesta correcta.\n¿Cuál es la capital de España?\nV=Madrid\nBarcelona\nSevilla\nE=El documento indica que Madrid es la capital de España.',
+    exVf: 'C=¿Verdadero o falso?\nEl lobo es descrito como amable.\nV=False\nE=El texto dice que el lobo ataca a la abuela.',
+    erreurs: 'faux amis, calques du français, ser ou estar, mauvais temps ou mauvaise\n  préposition, mot proche par la forme ou le sens',
+    pieges: '« Todas las anteriores », « Ninguna de las anteriores » ni « Ambas »',
+    citer: '¿Qué significa «largo»?',
+    hesite: '« Espera », « En realidad, la respuesta es… »'
+  },
+  de: {
+    nom: 'allemand', matiere: 'Allemand',
+    cQcm: 'Wähle die richtige Antwort.', cVf: 'Richtig oder falsch?',
+    exQcm: 'C=Wähle die richtige Antwort.\nWas ist die Hauptstadt von Deutschland?\nV=Berlin\nMünchen\nHamburg\nE=Im Dokument steht, dass Berlin die Hauptstadt von Deutschland ist.',
+    exVf: 'C=Richtig oder falsch?\nDer Wolf wird als freundlich beschrieben.\nV=False\nE=Im Text steht, dass der Wolf die Großmutter angreift.',
+    erreurs: 'faux amis, calques du français, mauvais cas ou mauvais genre, mauvaise place\n  du verbe, mot proche par la forme ou le sens',
+    pieges: '« Alle genannten », « Keine der genannten » ni « Beide »',
+    citer: 'Was bedeutet „brav“?',
+    hesite: '« Moment », « Eigentlich ist die Antwort… »'
+  }
+};
+function ql12Langue() {
+  const r = document.querySelector('input[name="ql12Langue"]:checked');
+  return r && QL12[r.value] ? r.value : 'en';
+}
+function ql12Ouverture(lang) {
+  return lang === 'en' ? 'Tu es un assistant pédagogique spécialisé en anglais LV1 pour le collège et lycée français.'
+    : `Tu es un assistant pédagogique spécialisé en ${QL12[lang].nom} pour le collège et lycée français.`;
+}
+function ql12Consigne(lang) {
+  if (lang === 'en') return '';
+  return `\nRédige tout le quiz en ${QL12[lang].nom} : consignes C=, questions, propositions et explications E=. Seules les lignes V=True et V=False du Vrai/Faux restent en anglais : c'est un code que l'élève ne voit pas.`;
+}
+function ql12Header(lang) {
+  if (lang === 'en') return FORMAT_HEADER;
+  const L = QL12[lang];
+  return FORMAT_HEADER.replace('(ex : C=Choose the correct answer. / C=True or false?)', `(ex : C=${L.cQcm} / C=${L.cVf})`);
+}
+function ql12Instr(k, lang) {
+  const instr = FORMAT_DEFS[k].instr;
+  if (lang === 'en') return instr;
+  const L = QL12[lang], i = instr.indexOf('Exemple :\n');
+  let tete = instr.slice(0, i);
+  if (k === 'vf') tete = tete.replace('(ex : C=True or false?)', `(ex : C=${L.cVf})`);
+  return tete + 'Exemple :\n[' + FORMAT_DEFS[k].tag + ']\n' + (k === 'vf' ? L.exVf : L.exQcm);
+}
+// Exemple affiché à l'étape 2 (même forme que l'exemple anglais d'origine)
+let ql12ExempleEn = null;
+function ql12MajExemple(lang) {
+  const pre = document.getElementById('ql12Exemple');
+  if (!pre) return;
+  if (ql12ExempleEn === null) ql12ExempleEn = pre.textContent;
+  if (lang === 'en') { pre.textContent = ql12ExempleEn; return; }
+  const L = QL12[lang];
+  const qcm = L.exQcm.split('\n').filter(l => !/^E=/.test(l)).join('\n');
+  const vf = L.exVf.split('\n').filter(l => !/^C=/.test(l)).join('\n');
+  pre.textContent = '[QCM]\n' + qcm + '\n\n[VF]\n' + vf;
+}
+const QL12_MATIERES = ['', 'Anglais', 'Espagnol', 'Allemand'];
+function ql12Changer(lang, sansMemo) {
+  if (!QL12[lang]) lang = 'en';
+  const r = document.querySelector('input[name="ql12Langue"][value="' + lang + '"]');
+  if (r) r.checked = true;
+  const m = document.getElementById('matiere');
+  if (m && QL12_MATIERES.includes(m.value.trim())) m.value = lang === 'en' ? 'Anglais' : QL12[lang].matiere;
+  ql12MajExemple(lang);
+  if (!sansMemo) { try { localStorage.setItem('ql_langue', lang); } catch (e) {} }
+}
+function ql12Charger() {
+  let lang = 'en';
+  try { lang = localStorage.getItem('ql_langue') || 'en'; } catch (e) {}
+  if (lang !== 'en') ql12Changer(lang, true);
+}
+
 // ── Step 1: Input ──
 function switchTab1(mode) {
   mode1 = mode;
@@ -674,18 +760,19 @@ function updateFormatHint() {
 }
 
 // QL8 : règles de qualité ajoutées au prompt (lignes QCM et V/F selon les formats cochés)
-function ql8Qualite(formats) {
+function ql8Qualite(formats, lang) {
   const qcm = formats.includes('qcm'), vf = formats.includes('vf');
   const l = [];
+  const L = lang && lang !== 'en' ? QL12[lang] : null; // QL12
   if (qcm) {
-    l.push("- Les propositions fausses sont plausibles : elles reprennent des erreurs fréquentes\n  d'élèves francophones (faux amis, calques du français, mauvais temps ou mauvaise\n  préposition, mot proche par la forme ou le sens). Aucune n'est juste ni équivalente\n  à la bonne réponse.");
+    l.push(L ? "- Les propositions fausses sont plausibles : elles reprennent des erreurs fréquentes\n  d'élèves francophones (" + L.erreurs + "). Aucune n'est juste ni équivalente\n  à la bonne réponse." : "- Les propositions fausses sont plausibles : elles reprennent des erreurs fréquentes\n  d'élèves francophones (faux amis, calques du français, mauvais temps ou mauvaise\n  préposition, mot proche par la forme ou le sens). Aucune n'est juste ni équivalente\n  à la bonne réponse.");
     l.push("- Toutes les propositions d'une question ont une longueur et une forme comparables :\n  la bonne réponse ne doit pas se repérer parce qu'elle est plus longue ou plus précise.");
-    l.push("- Jamais « All of the above », « None of the above » ni « Both A and B ».");
+    l.push(L ? "- Jamais " + L.pieges + "." : "- Jamais « All of the above », « None of the above » ni « Both A and B ».");
   }
   l.push("- Varie les questions : pas plus de deux construites sur le même modèle.");
-  if (vf) l.push("- Vrai/Faux : équilibre à peu près les réponses True et False.");
-  l.push("- L'élève ne voit que du texte brut : ne renvoie jamais à un mot souligné, en gras ou\n  en couleur, ni à une image. Cite le mot entre guillemets (ex : What does \"actually\" mean?).");
-  l.push("- Vérifie chaque bonne réponse avant d'écrire E= : E= ne montre jamais d'hésitation\n  (pas de « Wait », « Actually, the answer is… »).");
+  if (vf) l.push(L ? "- Vrai/Faux : équilibre à peu près les réponses V=True et V=False." : "- Vrai/Faux : équilibre à peu près les réponses True et False.");
+  l.push("- L'élève ne voit que du texte brut : ne renvoie jamais à un mot souligné, en gras ou\n  en couleur, ni à une image. Cite le mot entre guillemets (ex : " + (L ? L.citer : "What does \"actually\" mean?") + ").");
+  l.push("- Vérifie chaque bonne réponse avant d'écrire E= : E= ne montre jamais d'hésitation\n  (pas de " + (L ? L.hesite : "« Wait », « Actually, the answer is… »") + ").");
   return 'QUALITÉ DES QUESTIONS :\n' + l.join('\n');
 }
 
@@ -715,20 +802,21 @@ function buildPrompt() {
   // Clause angle
   const angleClause = angleLabel ? `\nCentre les questions sur : ${angleLabel}.` : '';
   // Blocs d'instructions par format coché
-  const formatBlocks = formats.map(k => FORMAT_DEFS[k].instr).join('\n\n');
+  const lang = ql12Langue(); // QL12
+  const formatBlocks = formats.map(k => ql12Instr(k, lang)).join('\n\n');
 
   const prompt =
-`Tu es un assistant pédagogique spécialisé en anglais LV1 pour le collège et lycée français.
+`${ql12Ouverture(lang)}
 
 À partir du contenu de séance ci-dessous, génère exactement ${nbQ} questions de quiz.
 Adapte les questions à un niveau ${niveau}.
-${formatsClause}${angleClause}
+${formatsClause}${angleClause}${ql12Consigne(lang)}
 
-${FORMAT_HEADER}
+${ql12Header(lang)}
 
 ${formatBlocks}
 
-${ql8Qualite(formats)}
+${ql8Qualite(formats, lang)}
 
 ── CONTENU DE LA SÉANCE ──
 ${content}
@@ -753,7 +841,8 @@ function copyPrompt() {
 function copyFormat() {
   const formats = getCheckedFormats();
   const keys = formats.length ? formats : ['qcm'];
-  const txt = FORMAT_HEADER + '\n\n' + keys.map(k => FORMAT_DEFS[k].instr).join('\n\n') + '\n\n' + ql8Qualite(keys);
+  const lang = ql12Langue(); // QL12
+  const txt = ql12Header(lang) + '\n\n' + keys.map(k => ql12Instr(k, lang)).join('\n\n') + '\n\n' + ql8Qualite(keys, lang);
   navigator.clipboard.writeText(txt).then(() => {
     flashCopy('copyFmtBtn', '✅ Copié !', '📋 Copier ces consignes seules');
   });
@@ -797,7 +886,10 @@ function updateLiveStats2() {
 // QL10 : contrôles de contenu sans IA, jamais bloquants (rien n'est modifié)
 const QL10_HESITE = /(^|[.!?]\s+)(wait\b|oops\b|hmm\b|actually,\s+the\s+(correct\s+)?answer|i made a mistake|let me (re-?check|correct)|correction\s*:|attends\b|oups\b|en fait,\s+la\s+bonne\s+réponse|je me suis trompée?)/i;
 const QL10_INVISIBLE = /\b(underlined|in bold|bolded|in italics|highlighted|in (red|blue|green|yellow)|(picture|image|photo|chart|graph|diagram|map|drawing) (below|above)|souligné|en gras|en italique|surligné|(image|photo|illustration) ci-(dessous|dessus))\b/i;
-function ql10Norm(s) { return (s || '').toLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9à-ÿ' ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+// QL13 : mêmes contrôles en espagnol et en allemand
+const QL13_HESITE = /(^|[.!?]\s+)(espera\b|ups\b|en realidad,\s+la\s+respuesta|me equivoqué|(déjame|voy a)\s+(comprobar|corregir|revisar)|warte\b|moment\s*,|hoppla\b|eigentlich ist die (richtige )?antwort|ich habe mich (geirrt|vertan)|korrektur\s*:)/i;
+const QL13_INVISIBLE = /(^|[^a-zà-ÿß])(subrayad[oa]s?|en negrita|en cursiva|resaltad[oa]s?|(imagen|foto|ilustración|dibujo|gráfico|mapa) de (abajo|arriba)|unterstrichen\w*|fett gedruckt\w*|kursiv\w*|hervorgehoben\w*|(bild|foto|abbildung|grafik|karte|zeichnung) (unten|oben))(?![a-zà-ÿß])/i;
+function ql10Norm(s) { return (s || '').toLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9à-ÿß' ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
 function ql10Controles(questions) {
   const valid = questions.filter(q => q.valid), vues = {}, res = [];
   valid.forEach(q => {
@@ -806,14 +898,16 @@ function ql10Controles(questions) {
     else if (k) vues[k] = q;
     const props = {};
     q.answers.forEach(a => { const n = ql10Norm(a.text); if (n && props[n]) msgs.push('proposition en double : « ' + escXml(a.text) + ' »'); props[n] = 1; });
-    if (QL10_HESITE.test(q.explanation || '')) msgs.push('l’explication E= hésite ou se corrige');
-    if (QL10_INVISIBLE.test([q.consigne, q.text, q.explanation].concat(q.answers.map(a => a.text)).join(' \n ')))
+    if (QL10_HESITE.test(q.explanation || '') || QL13_HESITE.test(q.explanation || '')) msgs.push('l’explication E= hésite ou se corrige');
+    const ql13Tout = [q.consigne, q.text, q.explanation].concat(q.answers.map(a => a.text)).join(' \n ');
+    if (QL10_INVISIBLE.test(ql13Tout) || QL13_INVISIBLE.test(ql13Tout))
       msgs.push('renvoie à une mise en forme ou une image que l’élève ne verra pas');
     if (q.type === 'vf') {
       const bonne = ((q.answers.find(a => a.correct) || {}).text || '').trim(), e = (q.explanation || '').trim();
-      const dit = /^(false|faux|no)\b/i.test(e) ? 'f' : /^(true|vrai|yes)\b/i.test(e) ? 't' : '';
+      const dit = /^(false|faux|no|falso|falsch|nein)(?![a-zà-ÿß])/i.test(e) ? 'f' : /^(true|vrai|yes|verdadero|cierto|sí|si|richtig|wahr|ja)(?![a-zà-ÿß])/i.test(e) ? 't' : ''; // QL13
       const juste = /^(true|vrai)$/i.test(bonne) ? 't' : /^(false|faux)$/i.test(bonne) ? 'f' : '';
-      if (dit && juste && dit !== juste) msgs.push('E= contredit la bonne réponse (V=' + escXml(bonne) + ')');
+      const motsVf = QL13_VF[ql12Langue()], bonneAff = motsVf && /^(true|false)$/i.test(bonne) ? motsVf[/^true$/i.test(bonne) ? 0 : 1] : bonne; // QL13
+      if (dit && juste && dit !== juste) msgs.push('E= contredit la bonne réponse (V=' + escXml(bonneAff) + ')');
     }
     if (msgs.length) res.push({ q, msgs });
   });
@@ -899,8 +993,8 @@ function parseVfBody(restLines) {
     const m = l.match(/^v\s*=\s*(.+)$/i);
     if (m) {
       const val = m[1].trim().toLowerCase();
-      if (/^(true|vrai|t|v)$/.test(val)) { vIdx = i; vVal = true; }
-      else if (/^(false|faux|f)$/.test(val)) { vIdx = i; vVal = false; }
+      if (/^(true|vrai|t|v|verdadero|cierto|richtig|wahr)$/.test(val)) { vIdx = i; vVal = true; } // QL13 : + espagnol, allemand
+      else if (/^(false|faux|f|falso|falsch)$/.test(val)) { vIdx = i; vVal = false; }
     }
   });
   if (vIdx === -1) return { ok: false, issue: 'Vrai/Faux attend une ligne V=True ou V=False.' };
@@ -998,11 +1092,27 @@ function ql9Feedback(q, a) {
 }
 
 // QL11 : option « cases à cocher pour tous les QCM » (Pronote et quiz web) ; les Vrai/Faux ne changent pas
-function ql11Consigne(c) { return /^Choose the correct answers?\.$/.test((c || '').trim()) ? 'Choose the correct answer(s).' : c; }
+function ql11Consigne(c) {
+  const t = (c || '').trim();
+  if (/^Choose the correct answers?\.$/.test(t)) return 'Choose the correct answer(s).';
+  if (/^Elige (la respuesta correcta|las respuestas correctas)\.$/.test(t)) return 'Elige la(s) respuesta(s) correcta(s).'; // QL13
+  if (/^Wähle die (richtige Antwort|richtigen Antworten)\.$/.test(t)) return 'Wähle die richtige(n) Antwort(en).'; // QL13
+  return c;
+}
 function ql11Appliquer(qs) {
   const cb = document.getElementById('ql11CasesQcm');
   if (!cb || !cb.checked) return qs;
   return qs.map(q => q.type !== 'qcm' ? q : Object.assign({}, q, { single: false, consigne: ql11Consigne(q.consigne) }));
+}
+
+// QL13 : réponses du Vrai/Faux dans la langue du quiz ; en anglais, rien ne change
+const QL13_VF = { es: ['Verdadero', 'Falso'], de: ['Richtig', 'Falsch'] };
+function ql13Appliquer(qs) {
+  const mots = QL13_VF[ql12Langue()];
+  if (!mots) return qs;
+  return qs.map(q => q.type !== 'vf' ? q : Object.assign({}, q, {
+    answers: q.answers.map(a => Object.assign({}, a, { text: a.text === 'True' ? mots[0] : a.text === 'False' ? mots[1] : a.text }))
+  }));
 }
 
 function buildXML(questions, meta, shuffle) {
@@ -1052,7 +1162,7 @@ function convertToXML() {
   renderRepliBanner(questions);
 
   if (valid.length === 0) { document.getElementById('xmlBox').textContent = '— Aucune question valide détectée. Vérifie le format (tag [QCM]/[VF], bonne réponse avec V=). —'; lastXML = ''; }
-  else { lastXML = buildXML(ql11Appliquer(valid), meta, shuffle); document.getElementById('xmlBox').textContent = lastXML; }
+  else { lastXML = buildXML(ql13Appliquer(ql11Appliquer(valid)), meta, shuffle); document.getElementById('xmlBox').textContent = lastXML; }
 
   document.getElementById('result2').style.display = 'block';
   resetCopyBtn('copyBtn2', '📋 Copier le XML');
@@ -1116,10 +1226,11 @@ function toggleSettings() {
   document.getElementById('settingsPanel').classList.toggle('open');
 }
 function saveBaseUrl() {
-  localStorage.setItem('ql_base_url', document.getElementById('baseUrl').value.trim());
+  try { localStorage.setItem('ql_base_url', document.getElementById('baseUrl').value.trim()); } catch (e) {} // QL14 : navigation privée stricte
 }
 function loadBaseUrl() {
-  const v = localStorage.getItem('ql_base_url') || '';
+  let v = '';
+  try { v = localStorage.getItem('ql_base_url') || ''; } catch (e) {}
   document.getElementById('baseUrl').value = v;
 }
 
@@ -1166,7 +1277,7 @@ function exportWebQuiz() {
     level: niveau,
     generated: new Date().toISOString().slice(0, 10),
     keepOrder: !!(document.getElementById('keepOrder') && document.getElementById('keepOrder').checked), // QL3
-    questions: ql11Appliquer(valid).map(q => ({
+    questions: ql13Appliquer(ql11Appliquer(valid)).map(q => ({
       type: q.type,
       text: q.text,
       instruction: q.consigne || '',
@@ -1176,7 +1287,7 @@ function exportWebQuiz() {
     }))
   };
 
-  lastWebHTML = buildWebQuizHTML(quizData);
+  lastWebHTML = buildWebQuizHTML(quizData, ql12Langue()); // QL14
 
   // Stats
   const statsEl = document.getElementById('statsWeb');
@@ -1222,7 +1333,61 @@ onText2Input = function() {
   document.getElementById('genBtnWeb').disabled = !document.getElementById('pasteArea2').value.trim();
 };
 
-function buildWebQuizHTML(data) {
+// QL14 : textes du quiz web traduits ; en anglais, le fichier exporté reste identique
+const QL14_TEXTES = {
+  es: [
+    ['>Start<', '>Empezar<'],
+    ['" question" + (DATA.questions.length !== 1 ? "s" : "")', '" pregunta" + (DATA.questions.length !== 1 ? "s" : "")'],
+    ['>Check<', '>Comprobar<'],
+    ['"See results" : "Next"', '"Ver resultados" : "Siguiente"'],
+    ['>Next<', '>Siguiente<'],
+    ['>Correct!<', '>¡Correcto!<'],
+    ['>The answer was: ', '>La respuesta correcta era: '],
+    ['"Excellent!"', '"¡Excelente!"'],
+    ['"Well done!"', '"¡Muy bien!"'],
+    ['"Keep practising!"', '"¡Sigue practicando!"'],
+    ['"Don\'t give up, try again!"', '"¡No te rindas, inténtalo de nuevo!"'],
+    ['>First attempt: <', '>Primer intento: <'],
+    ['" &middot; After review "', '" &middot; Tras el repaso "'],
+    ['>Your mistakes<', '>Tus errores<'],
+    ['>Question " +', '>Pregunta " +'],
+    ['>Your answer: ', '>Tu respuesta: '],
+    ['>Correct: ', '>Respuesta correcta: '],
+    ['"Show mistakes only"', '"Ver solo los errores"'],
+    ['Show all answers', 'Ver todas las respuestas'],
+    ['>Redo wrong answers only<', '>Repetir solo los errores<'],
+    ['>Start over<', '>Volver a empezar<']
+  ],
+  de: [
+    ['>Start<', '>Starten<'],
+    ['" question" + (DATA.questions.length !== 1 ? "s" : "")', '" Frage" + (DATA.questions.length !== 1 ? "n" : "")'],
+    ['>Check<', '>Überprüfen<'],
+    ['"See results" : "Next"', '"Ergebnisse anzeigen" : "Weiter"'],
+    ['>Next<', '>Weiter<'],
+    ['>Correct!<', '>Richtig!<'],
+    ['>The answer was: ', '>Die richtige Antwort war: '],
+    ['"Excellent!"', '"Ausgezeichnet!"'],
+    ['"Well done!"', '"Gut gemacht!"'],
+    ['"Keep practising!"', '"Weiter üben!"'],
+    ['"Don\'t give up, try again!"', '"Nicht aufgeben, versuch es noch einmal!"'],
+    ['>First attempt: <', '>Erster Versuch: <'],
+    ['" &middot; After review "', '" &middot; Nach Wiederholung "'],
+    ['>Your mistakes<', '>Deine Fehler<'],
+    ['>Question " +', '>Frage " +'],
+    ['>Your answer: ', '>Deine Antwort: '],
+    ['>Correct: ', '>Richtige Antwort: '],
+    ['"Show mistakes only"', '"Nur Fehler anzeigen"'],
+    ['Show all answers', 'Alle Antworten anzeigen'],
+    ['>Redo wrong answers only<', '>Nur die Fehler wiederholen<'],
+    ['>Start over<', '>Von vorn beginnen<']
+  ]
+};
+function ql14Traduire(js, lang) {
+  (QL14_TEXTES[lang] || []).forEach(([en, tr]) => { js = js.split(en).join(tr); });
+  return js;
+}
+
+function buildWebQuizHTML(data, lang) {
   const jsonData = JSON.stringify(data);
   const dateStr = data.generated;
   const titleStr = data.title;
@@ -1454,7 +1619,7 @@ function buildWebQuizHTML(data) {
   const parts = [];
   parts.push('<!-- QuizLoom Export | ' + safeTitle + ' | ' + dateStr + ' -->');
   parts.push('<!DOCTYPE html>');
-  parts.push('<html lang="en">');
+  parts.push('<html lang="' + (QL14_TEXTES[lang] ? lang : 'en') + '">');
   parts.push('<head>');
   parts.push('<meta charset="UTF-8">');
   parts.push('<meta name="viewport" content="width=device-width, initial-scale=1.0">');
@@ -1469,7 +1634,7 @@ function buildWebQuizHTML(data) {
   parts.push('<body>');
   parts.push('<div id="quiz-app"></div>');
   parts.push('<scr' + 'ipt>');
-  parts.push(js.replace('__QUIZ_DATA__', jsonData));
+  parts.push(ql14Traduire(js, lang).replace('__QUIZ_DATA__', jsonData));
   parts.push('</scr' + 'ipt>');
   parts.push('</body>');
   parts.push('</html>');
@@ -1477,7 +1642,7 @@ function buildWebQuizHTML(data) {
 }
 
 // Load settings on init
-document.addEventListener("DOMContentLoaded", function() { loadBaseUrl(); });
+document.addEventListener("DOMContentLoaded", function() { loadBaseUrl(); ql12Charger(); });
 
 // ══ TOUR & DÉMO ══════════════════════════════════════════════════
 
@@ -1513,7 +1678,7 @@ const TOUR_STEPS = [
     text: 'Tu peux aussi importer directement le fichier RTF exporté par Lesson Loom, <b>ou un fichier .txt</b>. Les deux modes donnent le même résultat.'
   },
   {
-    target: '.format-checks',
+    target: '#fmtChecks', // QL14 : les cases QCM / Vrai-Faux, pas le choix de langue
     title: 'Étape 4 / 10',
     text: 'Choisis le nombre de questions, le niveau, puis coche les formats à mélanger (QCM, Vrai/Faux). L\u2019angle de contenu — compréhension, vocabulaire, grammaire\u2026 — est optionnel et affine les questions.'
   },
@@ -1698,6 +1863,7 @@ function launchDemo() {
   endTour();
   // Switch to text mode
   switchTab1('text');
+  ql12Changer('en'); // QL12 : la séance démo est en anglais
   // Fill textarea
   const ta = document.getElementById('pasteArea1');
   ta.value = DEMO_TEXT;
